@@ -5,6 +5,11 @@ name: CI
     branches: [main]
   pull_request:
 
+# a newer push supersedes whatever is still waiting for a runner
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   selftest:
     name: selftest · ${{ matrix.os }} · py${{ matrix.python }}
@@ -12,7 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-15-intel, not macos-latest: the arm64 runners are scarce and
+        # GitHub cancels jobs that wait for one, which would turn the badge red
+        # for reasons unrelated to the code.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
