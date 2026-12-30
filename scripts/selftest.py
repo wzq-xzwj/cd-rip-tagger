@@ -89,6 +89,56 @@ def build_rip(root):
     return path
 
 
+def multi_disc_case(rip, tmp):
+    """Two discs in one manifest: track numbers restart at 1, so the file
+    names must carry the disc number or disc 2 overwrites disc 1."""
+    manifest = {
+        "artist": "测试歌手",
+        "albumartist": "测试歌手",
+        "album": "测试专辑",
+        "date": "2024-03-01",
+        "media": "CD",
+        "cover_file": None,
+        "tracks": [
+            {"number": 1, "medium": 1, "title": "雨 (Intro)", "length_s": 3.00},
+            {"number": 2, "medium": 1, "title": "与我交谈", "length_s": 5.00},
+            {"number": 1, "medium": 2, "title": "谢谢你", "length_s": 4.00},
+            {"number": 2, "medium": 2, "title": "后记..", "length_s": 6.10},
+        ],
+    }
+    path = os.path.join(tmp, "manifest_multi.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, ensure_ascii=False, indent=2)
+
+    out = os.path.join(tmp, "out_multi")
+    common = (
+        "--manifest", path,
+        "--inspect", os.path.join(tmp, "inspect.json"),
+        "--src", rip,
+        "--out", out,
+        "--set", "base",
+    )
+    ok = True
+    for script in ("convert_tag.py", "verify.py"):
+        code, log = run(script, *common)
+        if code:
+            ok = False
+            print("        " + log.replace("\n", "\n        "))
+
+    files = sorted(os.listdir(out)) if os.path.isdir(out) else []
+    expected = [
+        "1-01 - 雨 (Intro).flac",
+        "1-02 - 与我交谈.flac",
+        "2-01 - 谢谢你.flac",
+        "2-02 - 后记.flac",
+    ]
+    ok = ok and files == expected
+    print(f"[{'PASS' if ok else 'FAIL'}] multi-disc manifest keeps the disc number in file names")
+    if not ok:
+        print("        " + ", ".join(files))
+    return 0 if ok else 1
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         rip = os.path.join(tmp, "rip")
@@ -160,6 +210,8 @@ def main():
             ok = code == 1
             failures += 0 if ok else 1
             print(f"[{'PASS' if ok else 'FAIL'}] verifier rejects tampered audio (exit {code})")
+
+        failures += multi_disc_case(rip, tmp)
 
     print("\nSELFTEST", "PASSED" if failures == 0 else f"FAILED ({failures})")
     return 0 if failures == 0 else 1

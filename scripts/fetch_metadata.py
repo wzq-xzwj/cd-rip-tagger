@@ -244,18 +244,47 @@ def resolve_artist(artist, album, artist_id=None):
 
 
 def list_releases(artist_id):
-    url = (
-        f"https://musicbrainz.org/ws/2/release?artist={artist_id}"
-        "&inc=recordings&limit=100&fmt=json"
+    """Every release of an artist, following pagination.
+
+    With `inc=recordings` MusicBrainz caps a page well below `limit` (about
+    40 entries), so one request sees only a fraction of a prolific artist's
+    catalogue and the original pressing may simply be missing.
+    """
+    out, offset = [], 0
+    while True:
+        url = (
+            f"https://musicbrainz.org/ws/2/release?artist={artist_id}"
+            f"&inc=recordings&limit=100&offset={offset}&fmt=json"
+        )
+        data = http_json(url, UA_MB, expect_key="releases")
+        page = data.get("releases") or []
+        out.extend(page)
+        offset += len(page)
+        if not page or offset >= (data.get("release-count") or offset):
+            return out
+        time.sleep(1)  # MusicBrainz allows one request per second
+
+
+def release_track_count(release):
+    return sum(
+        m.get("track-count") or len(m.get("track-list") or [])
+        for m in release.get("media", [])
     )
-    data = http_json(url, UA_MB, expect_key="releases")
-    return data.get("releases") or []
 
 
-def pick_release(releases, album):
-    """Prefer an exact title match; then a loose (script-insensitive) match."""
-    exact = [r for r in releases if norm(r.get("title")) == norm(album)]
-    pool = exact or [r for r in releases if title_matches(r.get("title"), album)]
+def pick_release(releases, album, track_count=None):
+    """Prefer an exact title match; then a loose (script-insensitive) match.
+
+    Given the number of ripped files (`track_count`), releases with a
+    different track count rank last. Exact titles alone are not enough:
+    《葉惠美》 is listed as an 11-track CD titled "葉惠美 Yeh Hui-Mei" next
+    to a 14-track CD+VCD edition titled exactly "葉惠美", and without the
+    track count the latter wins the "CD first, then earliest" ranking.
+    """
+    exact_ids = {r["id"] for r in releases if norm(r.get("title")) == norm(album)}
+    loose = [r for r in releases if title_matches(r.get("title"), album)]
+    exact = [r for r in loose if r["id"] in exact_ids]
+    pool = loose if track_count else (exact or loose)
     if not pool:
         titles = ", ".join(f"{r['title']} ({r.get('date','?')})" for r in releases)
         raise SystemExit(f"MusicBrainz: no release matching {album!r}. Found: {titles}")
@@ -263,7 +292,11 @@ def pick_release(releases, album):
     def rank(r):
         formats = [(m.get("format") or "") for m in r.get("media", [])]
         is_cd = 0 if any("CD" in f for f in formats) else 1
-        return (is_cd, r.get("date") or "9999")
+        keys = (is_cd, r.get("date") or "9999")
+        if track_count:
+            wrong_count = release_track_count(r) != track_count
+            keys = (wrong_count,) + keys + (r["id"] not in exact_ids,)
+        return keys
     return sorted(pool, key=rank)[0]
 
 
@@ -344,6 +377,8 @@ def main():
     ap.add_argument("--artist-id", help="skip the artist search and use this MB artist")
     ap.add_argument("--genre", default="")
     ap.add_argument("--proxy", help="e.g. http://127.0.0.1:7897, or 'auto' to read the system proxy")
+    ap.add_argument("--track-count", type=int,
+                    help="number of ripped files; releases with another track count rank last")
     ap.add_argument("--out", default="manifest.json")
     ap.add_argument("--cover", default="cover.jpg")
     args = ap.parse_args()
@@ -357,8 +392,10 @@ def main():
     else:
         releases = list_releases(artist["id"])
         print(f"  found {len(releases)} releases")
-        picked = pick_release(releases, args.album)
-        print(f"  -> {picked['title']} ({picked.get('date','?')})")
+        picked = pick_release(releases, args.album, args.track_count)
+        formats = "/".join(m.get("format") or "?" for m in picked.get("media", []))
+        print(f"  -> {picked['title']} ({picked.get('date','?')}) "
+              f"[{formats}, {release_track_count(picked)} tracks]")
         time.sleep(1.2)
         rel = release_detail(picked["id"])
 
@@ -425,7 +462,13 @@ def main():
 
     if not pic_url:
         print("\nNetEase: looking for cover art ...")
-        pic_url = ne_cover(args.artist, manifest["album"])
+        # Search the name the user typed first: MusicBrainz titles may carry
+        # a Latin transliteration ("葉惠美 Yeh Hui-Mei") that a Chinese
+        # service does not index.
+        for title in dict.fromkeys([args.album, manifest["album"]]):
+            pic_url = ne_cover(args.artist, title)
+            if pic_url:
+                break
         source = "NetEase"
 
     if pic_url:

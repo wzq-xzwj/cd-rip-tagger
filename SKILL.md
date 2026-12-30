@@ -1,6 +1,11 @@
 ---
 name: cd-rip-tagger
-description: 把 CD 抓轨得到的 WAV 音频补上完整的曲目与专辑信息，并无损转换为带内嵌封面的 FLAC。当用户提到抓轨、CD rip、TRACK01.WAV / TRK1.WAV 之类的原始文件名，说"没有歌曲和专辑信息""帮我补标签""整理音乐库"，或要求 WAV 转 FLAC、给音频文件写元数据时使用。也适用于回答"我的抓轨是无损的吗"这类问题。
+description: 把 CD 抓轨得到的 WAV 音频补上完整的曲目与专辑信息，并无损转换为带内嵌封面的 FLAC。当用户提到抓轨、CD rip、TRACK01.WAV / TRK1.WAV 之类的原始文件名，说"没有歌曲和专辑信息""帮我补标签""整理音乐库"，或要求 WAV 转 FLAC、给音频文件写元数据时使用。也适用于回答"我的抓轨是无损的吗"这类问题。 / Tag CD-rip WAV files (TRACK01.WAV, TRK1.WAV, ...) with MusicBrainz metadata and cover art, convert them to FLAC, and verify every file bit-for-bit against the source. Use when the user mentions a CD rip, asks to add tags or album info to audio files, wants WAV to FLAC conversion, is organizing a music library, or asks "is my rip lossless?".
+license: MIT
+compatibility: Requires Python 3.10+, curl, soundfile and mutagen, and network access to musicbrainz.org. Cover Art Archive needs a proxy in mainland China (--proxy auto reads the Windows system proxy). Optional packages - opencc for Chinese normalization, av for ALAC input.
+metadata:
+  author: wzq-xzwj
+  version: "1.0.0"
 ---
 
 # CD 抓轨 → 带标签的 FLAC
@@ -51,8 +56,10 @@ python scripts/inspect_wavs.py "E:/RIP" --json inspect.json
 
 ```bash
 python scripts/fetch_metadata.py --artist 宋冬野 --album 安和桥北 \
-    --genre 民谣 --out manifest.json --cover cover.jpg --proxy auto
+    --genre 民谣 --track-count 12 --out manifest.json --cover cover.jpg --proxy auto
 ```
+
+`--track-count` 填第 1 步 inspect 输出里那一套的轨数（`[set: base] 12 tracks` → `--track-count 12`）。同一张专辑在 MB 上常有单碟版、双碟版、DVD 版，轨数吻合的版本会被优先选中，不带的后果见下面的踩坑记录。
 
 MusicBrainz 提供曲目、时长、厂牌、条码、录音 ID；封面优先从 Cover Art Archive 取（绑定发行版，不会错配），取不到再退到网易云。`--proxy auto` 会读系统代理设置 —— CAA 在国内必须走代理才通，但一旦通了它是最可靠的封面来源。
 
@@ -103,14 +110,16 @@ python scripts/verify.py --manifest manifest.json --inspect inspect.json \
 
 按专辑分子目录。所有专辑摊平进一个目录会让播放器无法分组，而且每张专辑都想放 `cover.jpg` 时会互相覆盖。封面既然已经内嵌，摊平时干脆别放外部图。
 
+一个 manifest 里有多张碟时（MB 解析到的是多碟版、抓轨目录里也有全部碟的文件），文件名带碟号：`1-01 - 曲名.flac`、`2-01 - 曲名.flac`。轨号每张碟都从 1 重新开始，不带碟号的话第二碟的 `01 - …` 会覆盖第一碟的。只有一张碟的 manifest（即使它是双碟套装里的一张）仍然用 `01 - 曲名.flac`。
+
 ## 踩过的坑
 
 - **封面尺寸必须自己填**。mutagen 的 `Picture.width/height` 不会从图片数据推断，不显式赋值就写成 0，一些播放器据此判断"没有封面"而不显示。`convert_tag.py` 已从 JPEG/PNG 头解析真实尺寸。
-- **Cover Art Archive 在国内基本不可用**。它 307 跳转到 `archive.org`，那域名经常直接超时。用网易云的 `picUrl` 加 `?param=1000y1000` 取图。
+- **Cover Art Archive 在国内基本不可用**。它 307 跳转到 `archive.org`，那域名经常直接超时。用网易云的 `picUrl` 加 `?param=1000y1000` 取图；搜索时先用用户输入的专辑名，再用 MB 的发行版标题（后者可能带拉丁转写，网易云搜不到）。
 - **取到封面要真的看一眼**。上面这条搜索路径可能匹配到翻唱或同名专辑（同名专辑满地都是），必须读图确认是这张唱片的封面再嵌入。
 - **MusicBrainz 忙时会返回 HTTP 200 + `{"error": "The MusicBrainz web server is currently busy..."}`**，有时也直接 503。它不是标准 5xx 语义，天真的解析只会拿到 `KeyError`。脚本已按这个特征重试。
 - **503 会让"找不到专辑"的结论不可信**。实测《魔杰座》第一次查询就因为《周杰倫》的发行版列表请求 503 而失败，脚本却报"没有这张专辑"，差点被当成名字问题去改专辑名。现在区分开了：如果所有候选都因网络失败，会明确提示"MusicBrainz 不稳定，稍后重试或直接给 `--artist-id`/`--release-id`"。遇到这类报错先重试，不要急着改搜索词。
-- **同一专辑有多个发行版**。优先选 CD 格式、日期最早的那版（首版）。中国大陆的碟条码常以 `978` 开头（ISBN 形态），这是正常的。
+- **同一专辑有多个发行版，"精确标题 + CD + 最早日期"并不总能选中手头那一版。** 实测《叶惠美》：11 轨首版 CD 在 MB 上的标题是 `葉惠美 Yeh Hui-Mei`（带拉丁转写，不算精确匹配），标题精确的 2003 台湾版又没标格式，结果"CD + VCD"的 14 轨版胜出。所以第 2 步要带 `--track-count <轨数>`：轨数不符的版本排到最后，标题"包含"专辑名的版本也进入候选。另外艺术家名下的发行版列表是分页的（带 `inc=recordings` 时每页只有 40 条左右，周杰伦有 280 个版本），脚本会翻完所有页再选。一般仍优先选 CD 格式、日期最早的那版（首版）。中国大陆的碟条码常以 `978` 开头（ISBN 形态），这是正常的。
 - **别信 MusicBrainz 的 `number` 字段**。实测遇到过 10 轨的碟给出 `1,2,2,3,3,4,6,7,8,10` 这种乱序编号。要按 `position`（介质上的实际位置）或遍历序号来定轨号，`fetch_metadata.py` 已这么处理。
 - **同一专辑在 MB 和网易云的曲序可能不一致**。遇到过两首同长度量级的歌互换位置。以抓轨文件的时长为最终依据，别照抄任一来源的顺序。
 - **整轨缺失或多出附赠曲**。时长对照会出现某一首对不上、而末尾多出一个文件。这时不要硬凑，先判定多出来的那个是什么（见下），再问用户怎么处理：按附赠曲收录、补抓缺失曲、还是只处理能对上的部分。

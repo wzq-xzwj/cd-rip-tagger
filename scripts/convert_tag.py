@@ -22,6 +22,7 @@ import json
 import os
 import struct
 import sys
+import unicodedata
 
 import soundfile as sf
 from mutagen.flac import FLAC, Picture
@@ -54,6 +55,28 @@ def safe_name(text):
     # Windows silently strips trailing dots/spaces, which would break the
     # ".flac" suffix on titles like "Intro..".
     return cleaned.strip().rstrip(". ")
+
+
+def pad(text, width):
+    """Left-justify to a display width. `str.ljust` counts code points, so a
+    CJK title (two columns per character) leaves every column after it
+    misaligned."""
+    shown = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+    return text + " " * max(0, width - shown)
+
+
+def track_filename(track, manifest):
+    """Output file name for one track of a manifest.
+
+    Track numbers restart at 1 on every disc. When a manifest holds more than
+    one disc, the disc number goes into the name, otherwise disc 2's
+    "01 - Title.flac" silently overwrites disc 1's.
+    """
+    title = safe_name(track["title"])
+    discs = {x.get("medium") or 1 for x in manifest["tracks"]}
+    if len(discs) > 1:
+        return f"{track.get('medium') or 1}-{track['number']:02d} - {title}.flac"
+    return f"{track['number']:02d} - {title}.flac"
 
 
 def newest_pool(sets):
@@ -187,7 +210,7 @@ def main():
         worst = max(worst, delta)
         flag = "  <-- check" if delta > MAX_DELTA_WARN else ""
         print(
-            f"  {t['number']:>2}. {t['title']:<18} {src['name']:<14}"
+            f"  {t['number']:>2}. {pad(t['title'], 18)} {pad(src['name'], 14)}"
             f" {src['duration_s']:7.1f}s vs {t['length_s']:7.1f}s  d={delta:4.1f}s{flag}"
         )
     if worst > MAX_DELTA_WARN and not args.force:
@@ -233,7 +256,7 @@ def main():
         if not os.path.isabs(src_path):
             src_path = os.path.join(args.src, src["name"])
 
-        fname = f"{t['number']:02d} - {safe_name(t['title'])}.flac"
+        fname = track_filename(t, manifest)
         dst = os.path.join(args.out, fname)
         if args.dry_run:
             print(f"[dry-run] {src['name']} -> {fname}")
@@ -294,7 +317,7 @@ def main():
 
         f.save()
         done += 1
-        print(f"  {fname:<34} {len(audio)/rate:6.1f}s  {os.path.getsize(dst)/1048576:6.1f} MB")
+        print(f"  {pad(fname, 34)} {len(audio)/rate:6.1f}s  {os.path.getsize(dst)/1048576:6.1f} MB")
 
     if args.dry_run:
         return 0

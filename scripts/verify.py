@@ -54,12 +54,12 @@ def main():
 
     # Reuse the exact same mapping logic so verification can never disagree
     # with what convert_tag.py wrote.
-    from convert_tag import assign_tracks, safe_name
+    from convert_tag import assign_tracks, pad, track_filename
 
     mapping, _ = assign_tracks(manifest["tracks"], files)
 
     problems = 0
-    print(f"{'file':<34} {'dur':>7}  {'audio':<8} {'tags':<6} cover")
+    print(f"{pad('file', 34)} {'dur':>7}  {'audio':<8} {'tags':<6} cover")
     print("-" * 72)
 
     for i, t in enumerate(manifest["tracks"]):
@@ -70,10 +70,10 @@ def main():
         if not os.path.isabs(src_path):
             src_path = os.path.join(args.src, src["name"])
 
-        fname = f"{t['number']:02d} - {safe_name(t['title'])}.flac"
+        fname = track_filename(t, manifest)
         dst = os.path.join(args.out, fname)
         if not os.path.exists(dst):
-            print(f"{fname:<34} MISSING")
+            print(f"{pad(fname, 34)} MISSING")
             problems += 1
             continue
 
@@ -101,7 +101,7 @@ def main():
         if not (audio_ok and tags_ok and cover_ok):
             problems += 1
         print(
-            f"{fname:<34} {dur:6.1f}s  "
+            f"{pad(fname, 34)} {dur:6.1f}s  "
             f"{'OK' if audio_ok else 'DIFF':<8} "
             f"{'OK' if tags_ok else 'BAD':<6} {cover_txt}"
         )
