@@ -13,6 +13,7 @@ Usage:
         --label "北京电视艺术中心音像出版社有限公司" --barcode 9787883257196 \
         --genre 民谣 --cover cover.jpg
 """
+import console
 import argparse
 import hashlib
 import os
@@ -93,6 +94,7 @@ def img_size(blob):
 
 
 def main():
+    console.utf8_stdio()
     ap = argparse.ArgumentParser()
     ap.add_argument("--cue", required=True)
     ap.add_argument("--out", required=True)

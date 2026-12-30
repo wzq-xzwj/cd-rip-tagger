@@ -10,6 +10,7 @@ Usage:
 
 Exit code 0 = toolchain healthy. Run this after editing any script.
 """
+import console
 import json
 import os
 import subprocess
@@ -20,12 +21,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def run(script, *args):
+    # Pin the children to a code page that cannot encode the Chinese test
+    # titles: an English Windows runner does this by default (cp1252), and the
+    # scripts must still print them (console.utf8_stdio) instead of crashing.
+    env = dict(os.environ, PYTHONIOENCODING="cp1252")
     proc = subprocess.run(
         [sys.executable, os.path.join(HERE, script), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -140,6 +146,7 @@ def multi_disc_case(rip, tmp):
 
 
 def main():
+    console.utf8_stdio()
     with tempfile.TemporaryDirectory() as tmp:
         rip = os.path.join(tmp, "rip")
         out = os.path.join(tmp, "out")

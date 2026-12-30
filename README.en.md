@@ -222,6 +222,7 @@ cd-rip-tagger/
 │   ├── convert_tag.py           Match by duration → FLAC → tags → embedded cover
 │   ├── split_cue.py             Split a single WAV by CUE, self-verified
 │   ├── verify.py                Decode back to PCM and MD5-compare with the sources
+│   ├── console.py               UTF-8 console output on any Windows locale
 │   └── selftest.py              Self-test on synthetic data, offline
 └── references/
     ├── metadata-sources.md      MusicBrainz / NetEase / Cover Art Archive API notes

@@ -222,6 +222,7 @@ cd-rip-tagger/
 │   ├── convert_tag.py           时长匹配 → 转 FLAC → 写标签 → 嵌封面
 │   ├── split_cue.py             按 CUE 切分整轨，切完自校验
 │   ├── verify.py                解码回 PCM 与源文件比对 MD5
+│   ├── console.py               任何 Windows 区域设置下都能打印中文
 │   └── selftest.py              合成数据自检，不联网不插碟
 └── references/
     ├── metadata-sources.md      MusicBrainz / 网易云 / Cover Art Archive 接口细节

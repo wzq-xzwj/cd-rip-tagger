@@ -12,6 +12,7 @@ Usage:
 
 Exit code 0 = everything matched, 1 = at least one problem.
 """
+import console
 import argparse
 import hashlib
 import json
@@ -28,6 +29,7 @@ def pcm_md5(path):
 
 
 def main():
+    console.utf8_stdio()
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--inspect", required=True)

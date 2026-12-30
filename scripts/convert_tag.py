@@ -17,6 +17,7 @@ at track boundaries, so a small tolerance is normal -- but a large mismatch
 means the files and the metadata are not the same album, and that check is
 what stops us from writing wrong titles.
 """
+import console
 import argparse
 import json
 import os
@@ -155,6 +156,7 @@ def assign_tracks(manifest_tracks, files):
 
 
 def main():
+    console.utf8_stdio()
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--inspect", required=True, help="JSON from inspect_wavs.py")

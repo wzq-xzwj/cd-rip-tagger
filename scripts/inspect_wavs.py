@@ -11,6 +11,7 @@ Prints a table grouped by "set" (a set = one album). Files that share a
 what Windows/SMB does instead of overwriting when a second disc is copied
 into a folder that already holds TRK1.WAV, TRK2.WAV, ...
 """
+import console
 import argparse
 import json
 import os
@@ -120,6 +121,7 @@ def scan(directory):
 
 
 def main():
+    console.utf8_stdio()
     ap = argparse.ArgumentParser()
     ap.add_argument("directory")
     ap.add_argument("--json", help="write machine-readable JSON here")

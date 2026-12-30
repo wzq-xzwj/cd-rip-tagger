@@ -17,6 +17,7 @@ Usage:
 The manifest it writes is the input for convert_tag.py and verify.py.
 Nothing is written to the audio folder.
 """
+import console
 import argparse
 import json
 import sys
@@ -370,6 +371,7 @@ def download(url, dest, proxy=None):
 
 
 def main():
+    console.utf8_stdio()
     ap = argparse.ArgumentParser()
     ap.add_argument("--artist", required=True)
     ap.add_argument("--album", required=True)
