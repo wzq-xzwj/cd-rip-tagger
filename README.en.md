@@ -94,6 +94,7 @@ file                                   dur  audio    tags   cover
 ------------------------------------------------------------------------
 All files bit-identical to source, tags and embedded cover present.
 ```
+
 ## Highlights
 
 - **Conversational** // No flags to memorise. Tell the agent "turn the rips in E:\RIP into tagged FLAC" and the whole pipeline runs

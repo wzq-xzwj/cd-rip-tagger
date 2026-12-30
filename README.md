@@ -94,6 +94,7 @@ file                                   dur  audio    tags   cover
 ------------------------------------------------------------------------
 All files bit-identical to source, tags and embedded cover present.
 ```
+
 ## 亮点
 
 - **对话式** // 不用记参数。对 Agent 说「把 E:\RIP 的抓轨转成带专辑信息的 FLAC」，整套流程自动跑完
